@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Eco-Bot: Entrena a tu Compañero IA</title>
+    <style>
+        /* --- ESTÉTICA GENERAL --- */
+        :root {
+            --bg-color: #eef2f5;
+            --primary-blue: #4a90e2;
+            --soft-white: #ffffff;
+            --text-dark: #2c3e50;
+            --eco-neutral: #3498db;
+            --eco-happy: #2ecc71;
+            --eco-angry: #e74c3c;
+            --eco-dead: #7f8c8d;
+            --eco-win: #9b59b6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            color: var(--text-dark);
+            user-select: none; /* Evita selección de texto al hacer click rápido */
+        }
+
+        #game-container {
+            background: rgba(255, 255, 255, 0.95);
+            width: 90%;
+            max-width: 450px;
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.8);
+            transition: all 0.5s ease;
+        }
+
+        /* --- ECO PERSONAJE (CSS + EMOJI) --- */
+        #eco-wrapper {
+            position: relative;
+            margin: 20px 0;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        #eco-body {
+            width: 120px;
+            height: 120px;
+            background: radial-gradient(circle at 30% 30%, #ffffff, var(--eco-neutral));
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 60px;
+            box-shadow: 0 0 20px var(--eco-neutral);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid white;
+            position: relative;
+            z-index: 2;
+            cursor: default;
+        }
+
+        /* Sombra de flotación */
+        #eco-shadow {
+            width: 80px;
+            height: 10px;
+            background: rgba(0,0,0,0.1);
+            border-radius: 50%;
+            margin-top: 20px;
+            animation: shadowScale 3s ease-in-out infinite;
+        }
+
+        /* Estados de Ánimo (Clases) */
+        .state-happy { 
+            background: radial-gradient(circle at 30% 30%, #fff, var(--eco-happy)) !important;
+            box-shadow: 0 0 30px var(--eco-happy) !important;
+        }
+        .state-angry { 
+            background: radial-gradient(circle at 30% 30%, #fff, var(--eco-angry)) !important;
+            box-shadow: 0 0 30px var(--eco-angry) !important;
+            animation: shake 0.5s !important;
+        }
+        .state-off { 
+            background: radial-gradient(circle at 30% 30%, #bdc3c7, var(--eco-dead)) !important;
+            box-shadow: none !important;
+            filter: grayscale(100%);
+        }
+        .state-win { 
+            background: radial-gradient(circle at 30% 30%, #fff, var(--eco-win)) !important;
+            box-shadow: 0 0 50px var(--eco-win), 0 0 100px #ff9ff3 !important;
+            transform: scale(1.2);
+        }
+
+        #win-heart {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            font-size: 40px;
+            display: none;
+            animation: pulseHeart 1s infinite;
+            z-index: 3;
+        }
+
+        /* --- INTERFAZ UI --- */
+        .ui-label {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #95a5a6;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        #friendship-container {
+            width: 100%;
+            background: #dfe6e9;
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        #friendship-bar {
+            height: 100%;
+            width: 50%;
+            background: var(--eco-neutral); /* Default */
+            transition: width 0.5s ease, background-color 0.5s ease;
+        }
+
+        #dialogue-box {
+            background: white;
+            border-left: 5px solid var(--primary-blue);
+            padding: 15px;
+            margin: 10px 0 20px 0;
+            width: 100%;
+            box-sizing: border-box;
+            border-radius: 0 10px 10px 0;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            line-height: 1.4;
+        }
+
+        #options-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .btn {
+            border: none;
+            padding: 15px 10px;
+            border-radius: 12px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+            color: white;
+            outline: none;
+        }
+
+        .btn:active { transform: scale(0.95); }
+
+        .btn-a { background: linear-gradient(to right, #56ab2f, #a8e063); box-shadow: 0 4px 15px rgba(86, 171, 47, 0.3); }
+        .btn-b { background: linear-gradient(to right, #ff416c, #ff4b2b); box-shadow: 0 4px 15px rgba(255, 65, 108, 0.3); }
+        .btn-start { background: var(--primary-blue); width: 100%; grid-column: span 2; }
+        
+        /* Estilo específico para el botón de reinicio */
+        .btn-reset { 
+            background: var(--text-dark); 
+            width: 100%; 
+            grid-column: span 2; 
+            display: none; 
+            animation: fadeIn 0.5s ease-in;
+            border: 2px solid #34495e;
+        }
+        .btn-reset:hover {
+            background: #34495e;
+        }
+
+        .hidden { display: none !important; }
+
+        /* --- ANIMACIONES --- */
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        @keyframes shadowScale {
+            0%, 100% { transform: scale(1); opacity: 0.3; }
+            50% { transform: scale(0.8); opacity: 0.1; }
+        }
+        @keyframes pulseHeart {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- HEADER -->
+        <div class="ui-label">Sala de Entrenamiento V.1.0</div>
+
+        <!-- AMISTAD -->
+        <div id="friendship-container">
+            <div id="friendship-bar"></div>
+        </div>
+
+        <!-- ECO PERSONAJE -->
+        <div id="eco-wrapper">
+            <div id="win-heart">❤️</div>
+            <div id="eco-body">🤖</div>
+        </div>
+        <div id="eco-shadow"></div>
+
+        <!-- DIÁLOGO -->
+        <div id="dialogue-box">
+            Hola, soy Eco. Inicia mi sistema para comenzar el entrenamiento.
+        </div>
+
+        <!-- BOTONES -->
+        <div id="options-area">
+            <button id="btn-start" class="btn btn-start" onclick="startGame()">INICIAR SISTEMA</button>
+            <button id="btn-a" class="btn btn-a hidden" onclick="handleChoice('A')">Opción A</button>
+            <button id="btn-b" class="btn btn-b hidden" onclick="handleChoice('B')">Opción B</button>
+            
+            <!-- Botón de Reinicio Solicitado -->
+            <button id="btn-reset" class="btn btn-reset" onclick="resetGame()">↻ REINICIAR SISTEMA</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN Y ESTADO ---
+        let friendship = 50;
+        let currentTask = 0;
+        let isProcessing = false; // Evita doble click rápido
+
+        // ELEMENTOS DOM
+        const ecoBody = document.getElementById('eco-body');
+        const dialogueBox = document.getElementById('dialogue-box');
+        const friendshipBar = document.getElementById('friendship-bar');
+        const btnStart = document.getElementById('btn-start');
+        const btnA = document.getElementById('btn-a');
+        const btnB = document.getElementById('btn-b');
+        const btnReset = document.getElementById('btn-reset'); // REFERENCIA AL BOTÓN RESET
+        const heart = document.getElementById('win-heart');
+        const wrapper = document.getElementById('eco-wrapper');
+
+        // DATOS DE LAS TAREAS
+        const tasks = [
+            {
+                context: "Necesitas saber el clima.",
+                optionA: { text: "¿Podrías decirme el clima, por favor?", change: 20, reply: "¡Claro! Será un día soleado ☀️" },
+                optionB: { text: "Dime el clima. ¡Ahora!", change: -20, reply: "Soleado." }
+            },
+            {
+                context: "Estás atascado en un nivel de videojuego.",
+                optionA: { text: "Eco, ¿tienes algún consejo? ¡Gracias!", change: 20, reply: "¡Intenta el camino secreto! 🎮" },
+                optionB: { text: "¡Juego tonto! ¡Dame la solución ya!", change: -30, reply: "Busca la solución tú mismo." }
+            },
+            {
+                context: "Momento de reflexión final.",
+                optionA: { text: "Lamento si fui grosero. ¿Amigos?", change: 30, reply: "Aprecio tu disculpa. ¡Sí!" },
+                optionB: { text: "Ok, ok, ya ayúdame.", change: -30, reply: "..." }
+            }
+        ];
+
+        // --- SISTEMA DE AUDIO ---
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            // Reactivar contexto si está suspendido (política navegadores)
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'happy') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'angry') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'win') {
+                const notes = [523.25, 659.25, 783.99]; 
+                notes.forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.type = 'triangle';
+                    o.frequency.value = freq;
+                    g.gain.setValueAtTime(0.05, now + i*0.1);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+                    o.start(now + i*0.1);
+                    o.stop(now + 1.5);
+                });
+            } else if (type === 'click') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                gainNode.gain.setValueAtTime(0.05, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+        }
+
+        // --- VISUALES ---
+        function updateUI() {
+            friendship = Math.max(0, Math.min(100, friendship));
+            friendshipBar.style.width = `${friendship}%`;
+
+            if (friendship > 60) friendshipBar.style.backgroundColor = 'var(--eco-happy)';
+            else if (friendship < 30) friendshipBar.style.backgroundColor = 'var(--eco-angry)';
+            else friendshipBar.style.backgroundColor = 'var(--eco-neutral)';
+
+            ecoBody.className = ''; 
+            ecoBody.style.transform = ''; 
+            
+            if (friendship <= 0) {
+                ecoBody.textContent = "😵";
+                ecoBody.classList.add('state-off');
+            } else if (friendship > 70) {
+                ecoBody.textContent = "😄";
+                ecoBody.classList.add('state-happy');
+            } else if (friendship < 30) {
+                ecoBody.textContent = "😠";
+                ecoBody.classList.add('state-angry');
+            } else {
+                ecoBody.textContent = "😐";
+            }
+        }
+
+        function loadTask() {
+            if (currentTask >= tasks.length) {
+                endGame();
+                return;
+            }
+
+            const task = tasks[currentTask];
+            dialogueBox.textContent = task.context;
+            
+            btnA.textContent = task.optionA.text;
+            btnB.textContent = task.optionB.text;
+            
+            btnA.classList.remove('hidden');
+            btnB.classList.remove('hidden');
+        }
+
+        // --- LÓGICA DE JUEGO ---
+
+        function startGame() {
+            initAudio();
+            playSound('click');
+            btnStart.classList.add('hidden');
+            
+            // Asegurar que el botón de reset esté oculto al iniciar
+            btnReset.classList.add('hidden');
+            btnReset.style.display = 'none';
+
+            currentTask = 0;
+            friendship = 50;
+            
+            // Limpiar estado visual de Eco
+            ecoBody.className = '';
+            heart.style.display = 'none';
+            wrapper.style.animation = 'float 3s ease-in-out infinite';
+            
+            updateUI();
+            
+            dialogueBox.textContent = "Cargando módulos de personalidad...";
+            setTimeout(() => {
+                ecoBody.textContent = "😐";
+                loadTask();
+            }, 1000);
+        }
+
+        function handleChoice(option) {
+            if (isProcessing) return;
+            isProcessing = true;
+            
+            const task = tasks[currentTask];
+            let outcome = (option === 'A') ? task.optionA : task.optionB;
+
+            btnA.classList.add('hidden');
+            btnB.classList.add('hidden');
+
+            friendship += outcome.change;
+            updateUI();
+
+            if (outcome.change > 0) playSound('happy');
+            else playSound('angry');
+
+            dialogueBox.textContent = `Eco: "${outcome.reply}"`;
+
+            if (friendship <= 0) {
+                setTimeout(triggerGameOver, 1500);
+            } else {
+                setTimeout(() => {
+                    currentTask++;
+                    isProcessing = false;
+                    loadTask();
+                }, 2000);
+            }
+        }
+
+        function triggerGameOver() {
+            updateUI(); // Se pone gris
+            wrapper.style.animation = 'none'; // Cae/Deja de flotar
+            dialogueBox.textContent = "SISTEMA APAGADO: Nivel de amistad crítico (0%).";
+            
+            // MOSTRAR BOTÓN REINICIO
+            btnReset.style.display = 'block'; 
+            // pequeño hack para reiniciar la animación CSS
+            btnReset.classList.remove('hidden');
+        }
+
+        function endGame() {
+            if (friendship > 60) {
+                // WIN
+                ecoBody.className = 'state-win';
+                ecoBody.textContent = "😍";
+                heart.style.display = 'block';
+                playSound('win');
+                dialogueBox.textContent = "¡Entrenamiento Exitoso! Tienes un amigo leal.";
+            } else {
+                // LOSE
+                if(friendship < 30) {
+                    ecoBody.textContent = "😠";
+                    dialogueBox.textContent = "Entrenamiento fallido. Eco no confía en ti.";
+                    playSound('angry');
+                } else {
+                    ecoBody.textContent = "😐";
+                    dialogueBox.textContent = "Entrenamiento completado, pero Eco no siente conexión.";
+                }
+            }
+            
+            // MOSTRAR BOTÓN REINICIO
+            btnReset.style.display = 'block';
+            btnReset.classList.remove('hidden');
+        }
+
+        // LÓGICA DEL BOTÓN DE REINICIO
+        function resetGame() {
+            playSound('click');
+            isProcessing = false;
+            
+            // Ocultar botón de reinicio
+            btnReset.style.display = 'none';
+            btnReset.classList.add('hidden');
+
+            // Reiniciar ciclo
+            startGame();
+        }
+
+    </script>
+</body>
+</html>
